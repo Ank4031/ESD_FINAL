@@ -51,7 +51,7 @@ public class AuthService {
 
         // Roll number is shown only if this email is linked to a student record
         Student student = studentRepository.findByEmailIgnoreCase(email).orElse(null);
-        String name = student != null ? student.getName() : googleName;
+        String name = student != null ? student.getFullName() : googleName;
         String rollNumber = student != null ? student.getRollNumber() : null;
         return new LoginResponse(jwtService.generateToken(email, Role.STUDENT), name, email, Role.STUDENT, rollNumber);
     }

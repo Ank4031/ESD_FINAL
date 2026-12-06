@@ -14,7 +14,9 @@ StudentBillsPage
                                         → SecurityConfig (STUDENT only?)
                                         → BillController.getMyBills()
                                         → BillService.getByEmail()
-                                        → StudentRepository / BillRepository  →  students, bills, bill_payments
+                                        → StudentRepository                 →  students (+ domains)
+                                        → StudentBillRepository             →  student_bills + bills
+                                        → StudentPaymentRepository          →  student_payment
                                         ← BillHistoryResponse (DTO, JSON)
   ← asyncHandler returns { data, error }
 BillHistoryView → BillCard (instalments, totals, receipt)
@@ -36,8 +38,8 @@ Roles are enforced in **two places**: the backend (`SecurityConfig`, the real se
 
 | Change | Files to touch (in order) |
 |---|---|
-| **Add a column to bills** (e.g. `bill_date`) | `sql/create_tables.sql` (+ `alter_tables.sql` if it has a constraint) → `entity/Bill.java` → `dto/BillResponse.java` → `BillService.toBillResponse()` → `components/BillCard.jsx` (and `receiptGenerator.js` to show it on the receipt) |
-| **Add a column to payments** (e.g. payment mode) | `create_tables.sql` → `entity/BillPayment.java` → `dto/PaymentResponse.java` → `BillService.toBillResponse()` → `BillCard.jsx` table |
+| **Add a column to bills** (e.g. `bill_category`) | `sql/create_tables.sql` (+ `alter_tables.sql` if it has a constraint) → `entity/Bill.java` → `dto/BillResponse.java` → `BillService.toBillResponse()` → `components/BillCard.jsx` (and `receiptGenerator.js` to show it on the receipt) |
+| **Add a column to payments** (e.g. payment mode) | `create_tables.sql` → `entity/StudentPayment.java` → `dto/PaymentResponse.java` → `BillService.toBillResponse()` → `BillCard.jsx` table |
 | **New endpoint** | `controller/BillController.java` → `service/BillService.java` → repository method if new data is needed → `SecurityConfig` rule if it's a new URL prefix → `frontend/src/api/billApi.js` → page/component |
 | **New page in the frontend** | `pages/NewPage.jsx` → route in `routes/AppRoutes.jsx` (wrap in `ProtectedRoute` for a role) → `ROUTES` in `utils/constants.js` |
 | **New role** (e.g. FACULTY) | `enums/Role.java` → role decision in `AuthService.login()` → URL rules in `config/SecurityConfig.java` → `ROLES` and `getHomeRoute` in `utils/constants.js` → `AppRoutes.jsx` |
@@ -45,7 +47,8 @@ Roles are enforced in **two places**: the backend (`SecurityConfig`, the real se
 | **Change "paid" logic / totals** | `BillService.toBillResponse()` (the frontend only displays the values) |
 | **Change an error message / status** | Where it's thrown: `new ApiException(HttpStatus.X, "...")` in the services. Generic handling: `exception/GlobalExceptionHandler.java`. 401/403 JSON: `SecurityConfig` |
 | **Change the receipt layout** | `utils/receiptGenerator.js` |
-| **Change the bill sort order** | Method name in `repository/BillRepository.java` (`...OrderByDueDateDesc`) |
+| **Change the bill sort order** | Method name in `repository/StudentBillRepository.java` (`findByStudentIdOrderByBillDeadlineDesc`) |
+| **Assign an existing bill to another student** | Data only: `INSERT INTO student_bills (student_id, bill_id)` (no code change) |
 | **Token lifetime / DB / CORS** | `application.properties` (`app.jwt.expiration-ms`, datasource, `app.cors.allowed-origin`) |
 | **Backend URL used by the frontend** | `frontend/.env` → `VITE_API_BASE_URL` |
 
@@ -90,4 +93,6 @@ curl.exe -i -X POST -H "Content-Type: application/json" -d "{}" http://localhost
 - **Why separate create / alter / insert scripts?** Tables can be created in any order and constraints added after. Constraints can be changed without recreating tables, and data loads last.
 - **How does a student only see their own bills?** `/api/student/bills` takes no ID. The email comes from the verified JWT (`authentication.getName()`), so a student cannot request another student's bills.
 - **What prevents a 500 error?** Expected failures throw `ApiException` with a proper status. Bad input is caught by `GlobalExceptionHandler` (400), and security errors return JSON 401/403. Only truly unexpected errors become a 500, with a generic message.
-- **What is `@EntityGraph` in `BillRepository`?** It loads the bills and their payments in a single query, avoiding the N+1 query problem.
+- **What is `@EntityGraph` in `StudentBillRepository`?** It loads each assignment together with its bill in one query, avoiding the N+1 query problem. Payments are fetched in one more query and grouped by bill in `BillService`.
+- **Why is there a `student_bills` table?** It follows the reference schema: a bill (e.g. "Hostel Fee – Semester 1") is defined once in `bills` and assigned to many students, so student ↔ bill is many-to-many. The `UNIQUE (student_id, bill_id)` key stops the same bill being assigned twice.
+- **Why does `student_payment` have both `student_id` and `bill_id`?** A shared bill is paid separately by each student, so a payment must say who paid and for which bill. Totals are per student–bill pair.
