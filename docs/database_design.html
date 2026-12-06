@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Database Design - Student View Bill History</title>
+<style>
+  @page { size: A4; margin: 16mm 15mm; }
+  body { font-family: "Segoe UI", Arial, sans-serif; font-size: 10.5pt; color: #1e293b; line-height: 1.45; }
+  h1 { font-size: 20pt; margin: 0 0 4px; color: #1e3a8a; }
+  h2 { font-size: 14pt; color: #1e3a8a; border-bottom: 2px solid #1e3a8a; padding-bottom: 3px; margin-top: 22px; }
+  h3 { font-size: 11.5pt; margin: 16px 0 6px; }
+  .subtitle { color: #475569; margin: 0; }
+  .meta { margin: 10px 0 0; font-size: 10pt; }
+  .page-break { page-break-before: always; }
+  table { border-collapse: collapse; width: 100%; margin: 6px 0 10px; font-size: 9.5pt; }
+  th, td { border: 1px solid #cbd5e1; padding: 4px 6px; text-align: left; vertical-align: top; }
+  th { background: #e2e8f0; }
+  code, pre { font-family: Consolas, "Courier New", monospace; }
+  code { background: #f1f5f9; padding: 0 3px; border-radius: 3px; font-size: 9.5pt; }
+  pre { background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 4px; padding: 8px 10px; font-size: 8.6pt; white-space: pre-wrap; page-break-inside: avoid; }
+  .note { background: #eff6ff; border-left: 3px solid #2563eb; padding: 6px 10px; margin: 8px 0; font-size: 9.5pt; }
+  svg { display: block; margin: 8px auto; }
+  svg text { white-space: pre; }
+  ul { margin: 4px 0 8px; padding-left: 20px; }
+</style>
+</head>
+<body>
+
+<h1>Database Design</h1>
+<p class="subtitle">Academic ERP &mdash; Use Case 6.3: Student View Bill History</p>
+<p class="meta">CSE513B Enterprise Software Development &middot; Name / Roll No: ______________________</p>
+
+<p>
+Use case 6.3 lets a student log in and view the bill that is due and all previously paid bills.
+A bill may be paid in several instalments, and every instalment plus the total paid must be visible.
+The student can download a fee receipt. An employee of the accounts department (Admin role) can view the
+bill history of any student. This document gives the conceptual, logical and implementation design of
+the database needed for this functionality.
+</p>
+
+<!-- ===================================================================== -->
+<h2>1. Conceptual Design &mdash; Class Diagram</h2>
+
+<p>Only the classes needed for the use case are modelled: the <b>Student</b> who owns bills, the
+<b>Bill</b> raised against a student, and the <b>BillPayment</b> (instalment) made towards a bill.</p>
+
+<svg width="820" height="250" viewBox="0 0 820 250" xmlns="http://www.w3.org/2000/svg" font-family="Segoe UI, Arial" font-size="12">
+  <defs>
+    <style>.attr{font-family:Consolas,monospace;font-size:11.5px}.title{font-weight:bold;font-size:13px}</style>
+  </defs>
+
+  <!-- Student -->
+  <rect x="10" y="20" width="190" height="136" fill="#fff" stroke="#1e293b" stroke-width="1.5"/>
+  <rect x="10" y="20" width="190" height="30" fill="#dbeafe" stroke="#1e293b" stroke-width="1.5"/>
+  <text x="105" y="40" text-anchor="middle" class="title">Student</text>
+  <text x="18" y="70" class="attr">- studentId : Long</text>
+  <text x="18" y="88" class="attr">- rollNumber : String</text>
+  <text x="18" y="106" class="attr">- name : String</text>
+  <text x="18" y="124" class="attr">- email : String</text>
+  <text x="18" y="142" class="attr">- domain : String</text>
+
+  <!-- Bill -->
+  <rect x="300" y="20" width="220" height="172" fill="#fff" stroke="#1e293b" stroke-width="1.5"/>
+  <rect x="300" y="20" width="220" height="30" fill="#dbeafe" stroke="#1e293b" stroke-width="1.5"/>
+  <text x="410" y="40" text-anchor="middle" class="title">Bill</text>
+  <text x="308" y="70" class="attr">- billId : Long</text>
+  <text x="308" y="88" class="attr">- description : String</text>
+  <text x="308" y="106" class="attr">- amount : BigDecimal</text>
+  <text x="308" y="124" class="attr">- dueDate : LocalDate</text>
+  <line x1="300" y1="134" x2="520" y2="134" stroke="#94a3b8"/>
+  <text x="308" y="150" class="attr">- /totalPaid : BigDecimal</text>
+  <text x="308" y="168" class="attr">- /balance : BigDecimal</text>
+  <text x="308" y="186" class="attr">- /paid : boolean</text>
+
+  <!-- BillPayment -->
+  <rect x="620" y="20" width="190" height="100" fill="#fff" stroke="#1e293b" stroke-width="1.5"/>
+  <rect x="620" y="20" width="190" height="30" fill="#dbeafe" stroke="#1e293b" stroke-width="1.5"/>
+  <text x="715" y="40" text-anchor="middle" class="title">BillPayment</text>
+  <text x="628" y="70" class="attr">- paymentId : Long</text>
+  <text x="628" y="88" class="attr">- amount : BigDecimal</text>
+  <text x="628" y="106" class="attr">- paymentDate : LocalDate</text>
+
+  <!-- Student 1 ---- 0..* Bill -->
+  <line x1="200" y1="80" x2="300" y2="80" stroke="#1e293b" stroke-width="1.5"/>
+  <text x="250" y="72" text-anchor="middle" font-style="italic">is billed</text>
+  <text x="206" y="96">1</text>
+  <text x="270" y="96">0..*</text>
+
+  <!-- Bill 1 <filled diamond> ---- 0..* BillPayment (composition) -->
+  <polygon points="520,80 532,74 544,80 532,86" fill="#1e293b"/>
+  <line x1="544" y1="80" x2="620" y2="80" stroke="#1e293b" stroke-width="1.5"/>
+  <text x="575" y="72" text-anchor="middle" font-style="italic">paid by</text>
+  <text x="528" y="100">1</text>
+  <text x="590" y="100">0..*</text>
+
+  <text x="10" y="232" font-size="11" fill="#475569">Attributes prefixed with "/" are derived (computed from the payments, not stored).  Filled diamond = composition.</text>
+</svg>
+
+<h3>Classes</h3>
+<table>
+  <tr><th style="width:18%">Class</th><th>Responsibility</th></tr>
+  <tr><td>Student</td><td>A student registered in the ERP. Identified by a unique roll number (e.g. IMT2020001) and a unique
+    email, which is also the Google account used to log in.</td></tr>
+  <tr><td>Bill</td><td>A fee raised against one student (tuition, hostel, mess&hellip;) with an amount and a due date.
+    <code>totalPaid</code>, <code>balance</code> and <code>paid</code> are derived from its payments.</td></tr>
+  <tr><td>BillPayment</td><td>One instalment paid towards a bill: amount and payment date.</td></tr>
+</table>
+
+<h3>Relationships</h3>
+<table>
+  <tr><th style="width:28%">Relationship</th><th style="width:16%">Multiplicity</th><th>Meaning</th></tr>
+  <tr><td>Student &mdash; Bill (association)</td><td>1 to 0..*</td><td>A student can have no bills or many bills; every bill belongs to exactly one student.</td></tr>
+  <tr><td>Bill &#9670; BillPayment (composition)</td><td>1 to 0..*</td><td>A bill can be paid in any number of instalments. An instalment cannot exist without its bill, so deleting a bill deletes its payments.</td></tr>
+</table>
+
+<div class="note">
+<b>Roles are not a persistent class.</b> RBAC (Admin / Normal User) is handled at login: Google accounts listed in the
+configuration property <code>app.admin-emails</code> receive the ADMIN role; any other Google account receives the STUDENT role.
+The role is carried in the JWT, so no table is needed for it in this use case.
+</div>
+
+<!-- ===================================================================== -->
+<h2 class="page-break">2. Logical Design &mdash; Object-Relational Mapping</h2>
+
+<h3>2.1 Mapping rules applied</h3>
+<table>
+  <tr><th style="width:32%">Object model</th><th>Relational model</th></tr>
+  <tr><td>Each persistent class</td><td>One table (<code>Student</code> &rarr; <code>students</code>, <code>Bill</code> &rarr; <code>bills</code>, <code>BillPayment</code> &rarr; <code>bill_payments</code>)</td></tr>
+  <tr><td>Object identity</td><td>Surrogate primary key generated by the database (<code>BIGSERIAL</code>)</td></tr>
+  <tr><td>Simple attribute</td><td>One column; camelCase becomes snake_case (<code>rollNumber</code> &rarr; <code>roll_number</code>)</td></tr>
+  <tr><td>Natural / business key</td><td><code>UNIQUE</code> constraint (<code>roll_number</code>, <code>email</code>)</td></tr>
+  <tr><td>One-to-many association</td><td>Foreign key on the "many" side (<code>bills.student_id</code> &rarr; <code>students</code>)</td></tr>
+  <tr><td>Composition</td><td>Foreign key on the part, <code>NOT NULL</code>, with <code>ON DELETE CASCADE</code> (<code>bill_payments.bill_id</code>)</td></tr>
+  <tr><td>Derived attribute</td><td>Not stored; computed in <code>BillService</code> to avoid redundant data that could become inconsistent</td></tr>
+</table>
+
+<h3>2.2 Type mapping</h3>
+<table>
+  <tr><th>Java type</th><th>PostgreSQL type</th><th>Used for</th></tr>
+  <tr><td>Long</td><td>BIGSERIAL (PK) / BIGINT (FK)</td><td>All identifiers</td></tr>
+  <tr><td>String</td><td>VARCHAR(n)</td><td>roll_number, name, email, domain, description</td></tr>
+  <tr><td>BigDecimal</td><td>NUMERIC(10,2)</td><td>Money amounts: exact, no floating-point rounding errors</td></tr>
+  <tr><td>LocalDate</td><td>DATE</td><td>due_date, payment_date</td></tr>
+</table>
+
+<h3>2.3 Relational schema</h3>
+<p style="font-family:Consolas,monospace;font-size:10pt;line-height:1.7">
+<b>students</b> (<u>student_id</u>, roll_number&nbsp;UK, name, email&nbsp;UK, domain)<br>
+<b>bills</b> (<u>bill_id</u>, <i>student_id</i>&nbsp;FK&rarr;students, description, amount, due_date)<br>
+<b>bill_payments</b> (<u>payment_id</u>, <i>bill_id</i>&nbsp;FK&rarr;bills, amount, payment_date)
+</p>
+
+<svg width="760" height="190" viewBox="0 0 760 190" xmlns="http://www.w3.org/2000/svg" font-family="Consolas, monospace" font-size="11.5">
+  <!-- students -->
+  <rect x="10" y="10" width="210" height="130" fill="#fff" stroke="#1e293b" stroke-width="1.5"/>
+  <rect x="10" y="10" width="210" height="26" fill="#dcfce7" stroke="#1e293b" stroke-width="1.5"/>
+  <text x="115" y="28" text-anchor="middle" font-weight="bold" font-family="Segoe UI, Arial" font-size="13">students</text>
+  <text x="18" y="54">PK student_id  BIGSERIAL</text>
+  <text x="18" y="72">UK roll_number VARCHAR(20)</text>
+  <text x="18" y="90">   name        VARCHAR(100)</text>
+  <text x="18" y="108">UK email       VARCHAR(100)</text>
+  <text x="18" y="126">   domain      VARCHAR(50)</text>
+
+  <!-- bills -->
+  <rect x="275" y="10" width="215" height="130" fill="#fff" stroke="#1e293b" stroke-width="1.5"/>
+  <rect x="275" y="10" width="215" height="26" fill="#dcfce7" stroke="#1e293b" stroke-width="1.5"/>
+  <text x="382" y="28" text-anchor="middle" font-weight="bold" font-family="Segoe UI, Arial" font-size="13">bills</text>
+  <text x="283" y="54">PK bill_id     BIGSERIAL</text>
+  <text x="283" y="72">FK student_id  BIGINT</text>
+  <text x="283" y="90">   description VARCHAR(100)</text>
+  <text x="283" y="108">   amount      NUMERIC(10,2)</text>
+  <text x="283" y="126">   due_date    DATE</text>
+
+  <!-- bill_payments -->
+  <rect x="545" y="10" width="205" height="112" fill="#fff" stroke="#1e293b" stroke-width="1.5"/>
+  <rect x="545" y="10" width="205" height="26" fill="#dcfce7" stroke="#1e293b" stroke-width="1.5"/>
+  <text x="647" y="28" text-anchor="middle" font-weight="bold" font-family="Segoe UI, Arial" font-size="13">bill_payments</text>
+  <text x="553" y="54">PK payment_id   BIGSERIAL</text>
+  <text x="553" y="72">FK bill_id      BIGINT</text>
+  <text x="553" y="90">   amount       NUMERIC(10,2)</text>
+  <text x="553" y="108">   payment_date DATE</text>
+
+  <!-- FK lines -->
+  <line x1="220" y1="50" x2="275" y2="68" stroke="#1e293b" stroke-width="1.5"/>
+  <text x="224" y="44" font-family="Segoe UI, Arial">1</text>
+  <text x="262" y="84" font-family="Segoe UI, Arial">N</text>
+  <line x1="490" y1="50" x2="545" y2="68" stroke="#1e293b" stroke-width="1.5"/>
+  <text x="494" y="44" font-family="Segoe UI, Arial">1</text>
+  <text x="532" y="84" font-family="Segoe UI, Arial">N</text>
+
+  <text x="10" y="175" font-family="Segoe UI, Arial" font-size="11" fill="#475569">PK = primary key, FK = foreign key, UK = unique key.  All columns are NOT NULL.</text>
+</svg>
+
+<h3>2.4 Table definitions</h3>
+<table>
+  <tr><th>Table.column</th><th>Type</th><th>Constraints</th><th>Maps from</th></tr>
+  <tr><td>students.student_id</td><td>BIGSERIAL</td><td>PK</td><td>Student.studentId</td></tr>
+  <tr><td>students.roll_number</td><td>VARCHAR(20)</td><td>NOT NULL, UNIQUE</td><td>Student.rollNumber</td></tr>
+  <tr><td>students.name</td><td>VARCHAR(100)</td><td>NOT NULL</td><td>Student.name</td></tr>
+  <tr><td>students.email</td><td>VARCHAR(100)</td><td>NOT NULL, UNIQUE</td><td>Student.email</td></tr>
+  <tr><td>students.domain</td><td>VARCHAR(50)</td><td>NOT NULL</td><td>Student.domain</td></tr>
+  <tr><td>bills.bill_id</td><td>BIGSERIAL</td><td>PK</td><td>Bill.billId</td></tr>
+  <tr><td>bills.student_id</td><td>BIGINT</td><td>NOT NULL, FK &rarr; students ON DELETE CASCADE</td><td>Student &mdash; Bill association</td></tr>
+  <tr><td>bills.description</td><td>VARCHAR(100)</td><td>NOT NULL</td><td>Bill.description</td></tr>
+  <tr><td>bills.amount</td><td>NUMERIC(10,2)</td><td>NOT NULL, CHECK (amount &gt; 0)</td><td>Bill.amount</td></tr>
+  <tr><td>bills.due_date</td><td>DATE</td><td>NOT NULL</td><td>Bill.dueDate</td></tr>
+  <tr><td>bill_payments.payment_id</td><td>BIGSERIAL</td><td>PK</td><td>BillPayment.paymentId</td></tr>
+  <tr><td>bill_payments.bill_id</td><td>BIGINT</td><td>NOT NULL, FK &rarr; bills ON DELETE CASCADE</td><td>Bill &#9670; BillPayment composition</td></tr>
+  <tr><td>bill_payments.amount</td><td>NUMERIC(10,2)</td><td>NOT NULL, CHECK (amount &gt; 0)</td><td>BillPayment.amount</td></tr>
+  <tr><td>bill_payments.payment_date</td><td>DATE</td><td>NOT NULL</td><td>BillPayment.paymentDate</td></tr>
+</table>
+
+<h3>2.5 The same mapping in JPA (backend entities)</h3>
+<table>
+  <tr><th style="width:30%">Annotation</th><th>Where / purpose</th></tr>
+  <tr><td><code>@Entity @Table(name = "...")</code></td><td><code>Student</code>, <code>Bill</code>, <code>BillPayment</code>: class &rarr; table</td></tr>
+  <tr><td><code>@Id @GeneratedValue(IDENTITY)</code></td><td>Surrogate key filled by <code>BIGSERIAL</code></td></tr>
+  <tr><td><code>@Column(name, nullable, unique, length, precision, scale)</code></td><td>Attribute &rarr; column with its constraints</td></tr>
+  <tr><td><code>@ManyToOne @JoinColumn(name = "student_id")</code></td><td><code>Bill.student</code>: owning side of the foreign key</td></tr>
+  <tr><td><code>@OneToMany(mappedBy = "bill") @OrderBy("paymentDate")</code></td><td><code>Bill.payments</code>: inverse side, instalments in date order</td></tr>
+</table>
+<p>Hibernate runs with <code>ddl-auto=validate</code>: the schema is created only by the SQL scripts below, and at startup
+Hibernate checks that the entities match it.</p>
+
+<!-- ===================================================================== -->
+<h2 class="page-break">3. Implementation Design &mdash; Database Scripts</h2>
+
+<p>The scripts are in <code>billHistory/src/main/resources/sql/</code> and are run in this order:</p>
+<ul>
+  <li><b>create_tables.sql</b>: creates the tables with columns, data types, NOT NULL and primary keys only.</li>
+  <li><b>alter_tables.sql</b>: adds unique keys, foreign keys and check constraints separately, so tables can be
+    created in any order and constraints can be changed without recreating tables.</li>
+  <li><b>insert_data.sql</b>: inserts sample data covering a fully paid bill (2 instalments), a partly paid bill and an unpaid bill.</li>
+</ul>
+<p>Constraints are given explicit names (<code>uk_</code>, <code>fk_</code>, <code>chk_</code> prefixes) so error messages
+are readable and constraints can be dropped by name.</p>
+
+<h3>3.1 create_tables.sql</h3>
+<pre>-- Academic ERP - 6.3 Student View Bill History (PostgreSQL)
+-- Step 1 of 3: tables (keys and constraints are added in alter_tables.sql)
+
+DROP TABLE IF EXISTS bill_payments CASCADE;
+DROP TABLE IF EXISTS bills CASCADE;
+DROP TABLE IF EXISTS students CASCADE;
+
+CREATE TABLE students (
+    student_id  BIGSERIAL    PRIMARY KEY,
+    roll_number VARCHAR(20)  NOT NULL,
+    name        VARCHAR(100) NOT NULL,
+    email       VARCHAR(100) NOT NULL,
+    domain      VARCHAR(50)  NOT NULL
+);
+
+CREATE TABLE bills (
+    bill_id     BIGSERIAL     PRIMARY KEY,
+    student_id  BIGINT        NOT NULL,
+    description VARCHAR(100)  NOT NULL,
+    amount      NUMERIC(10,2) NOT NULL,
+    due_date    DATE          NOT NULL
+);
+
+CREATE TABLE bill_payments (
+    payment_id   BIGSERIAL     PRIMARY KEY,
+    bill_id      BIGINT        NOT NULL,
+    amount       NUMERIC(10,2) NOT NULL,
+    payment_date DATE          NOT NULL
+);</pre>
+
+<h3>3.2 alter_tables.sql</h3>
+<pre>-- Step 2 of 3: unique keys, foreign keys and checks
+
+ALTER TABLE students ADD CONSTRAINT uk_students_roll_number UNIQUE (roll_number);
+ALTER TABLE students ADD CONSTRAINT uk_students_email       UNIQUE (email);
+
+ALTER TABLE bills
+    ADD CONSTRAINT fk_bills_student
+    FOREIGN KEY (student_id) REFERENCES students (student_id) ON DELETE CASCADE;
+
+ALTER TABLE bill_payments
+    ADD CONSTRAINT fk_bill_payments_bill
+    FOREIGN KEY (bill_id) REFERENCES bills (bill_id) ON DELETE CASCADE;
+
+ALTER TABLE bills         ADD CONSTRAINT chk_bills_amount         CHECK (amount &gt; 0);
+ALTER TABLE bill_payments ADD CONSTRAINT chk_bill_payments_amount CHECK (amount &gt; 0);</pre>
+
+<h3>3.3 insert_data.sql</h3>
+<pre>-- Step 3 of 3: sample data
+-- Replace student.one@example.com with the Google account you use for the STUDENT login.
+-- (The ADMIN account is set in application.properties -&gt; app.admin-emails)
+
+INSERT INTO students (roll_number, name, email, domain) VALUES
+    ('IMT2020001', 'Student One', 'student.one@example.com', 'iMTech CSE'),
+    ('MT2020045',  'Ravi Kumar',  'ravi.kumar@example.com',  'MTech CSE');
+
+-- IMT2020001: bill 1 fully paid in 2 instalments, bill 2 partly paid, bill 3 unpaid
+INSERT INTO bills (student_id, description, amount, due_date) VALUES
+    (1, 'Tuition Fee - Semester 1', 150000.00, '2026-08-01'),
+    (1, 'Hostel Fee - Semester 1',   60000.00, '2026-08-15'),
+    (1, 'Mess Fee - December',        5500.00, '2026-12-31'),
+    (2, 'Tuition Fee - Semester 1', 120000.00, '2026-08-01');
+
+INSERT INTO bill_payments (bill_id, amount, payment_date) VALUES
+    (1,  75000.00, '2026-07-10'),
+    (1,  75000.00, '2026-07-28'),
+    (2,  30000.00, '2026-07-12'),
+    (4, 120000.00, '2026-07-20');</pre>
+
+<h3>3.4 Query used by the application</h3>
+<p>The bill history of a student is read in one query (JPA <code>@EntityGraph</code> on
+<code>BillRepository.findByStudentIdOrderByDueDateDesc</code>), equivalent to:</p>
+<pre>SELECT b.*, p.*
+FROM bills b
+LEFT JOIN bill_payments p ON p.bill_id = b.bill_id
+WHERE b.student_id = ?
+ORDER BY b.due_date DESC, p.payment_date ASC;</pre>
+<p>For each bill the service then computes <code>totalPaid = SUM(payments.amount)</code>,
+<code>balance = amount &minus; totalPaid</code> and <code>paid = (balance = 0)</code>.
+Bills with <code>paid = true</code> appear under "Paid Bills"; the rest under "Due Bills".</p>
+
+</body>
+</html>
